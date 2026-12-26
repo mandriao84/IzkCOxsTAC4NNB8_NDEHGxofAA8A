@@ -715,12 +715,9 @@ const nashAvg = async () => {
     let regret_max_normalized = 0;
     
     let count = 0;
+    let count_zero001 = 0;
+    let count_zero01 = 0;
     let count_zero05 = 0;
-    let count_zero1 = 0;
-    let count_zero2 = 0;
-    let count_zero3 = 0;
-    let count_zero4 = 0;
-    let count_zero5 = 0;
 
     for (const [key, values] of REGRETS_MAP) {
         const strats_values = STRATEGIES_MAP.get(key);
@@ -745,23 +742,17 @@ const nashAvg = async () => {
         count++;
 
         if (value_avg > 0) {
+            if (value_avg <= 0.0001) count_zero001++;
+            if (value_avg <= 0.001) count_zero01++;
             if (value_avg <= 0.005) count_zero05++;
-            if (value_avg <= 0.01) count_zero1++;
-            if (value_avg <= 0.02) count_zero2++;
-            if (value_avg <= 0.03) count_zero3++;
-            if (value_avg <= 0.04) count_zero4++;
-            if (value_avg <= 0.05) count_zero5++;
         }
     }
 
     const regret_avg_normalized = count > 0 ? regret_sum_normalized / count : 0;
 
+    console.log(`>>> NASH_0.0001=${count_zero001} / ${count}`);
+    console.log(`>>> NASH_0.001=${count_zero01} / ${count}`);
     console.log(`>>> NASH_0.005=${count_zero05} / ${count}`);
-    console.log(`>>> NASH_0.01=${count_zero1} / ${count}`);
-    console.log(`>>> NASH_0.02=${count_zero2} / ${count}`);
-    console.log(`>>> NASH_0.03=${count_zero3} / ${count}`);
-    console.log(`>>> NASH_0.04=${count_zero4} / ${count}`);
-    console.log(`>>> NASH_0.05=${count_zero5} / ${count}`);
     console.log(`>>> NASH_AVG=${regret_avg_normalized}`);
     console.log(`>>> NASH_MAX=${regret_max_normalized}`);
 }
@@ -871,7 +862,7 @@ const seedCache = async (round_int) => {
                 }
             }
             const regret_value_max_avg = visit_count > 0 ? regret_value_max / visit_count : 0;
-            if (regret_value_max_avg === 0 || regret_value_max_avg > 0.005) {
+            if (regret_value_max_avg === 0 || regret_value_max_avg > 0.0001) {
                 will_visits_per_round[r] = 1;
                 continue;
             }
@@ -1066,9 +1057,6 @@ const simulate = (p0_hand_u32_idx, p1_hand_u32_idx, deck, deck_offset = 0, round
         p1_ev_sum[0]++;
     }
 
-    const p0_weight = p0_ev_sum[0];
-    const p1_weight = p1_ev_sum[0];
-
     const p0_regrets = REGRETS_MAP.get(p0_key) || (REGRETS_MAP.set(p0_key, new Float64Array(ACTIONS_LENGTH)), REGRETS_MAP.get(p0_key));
     const p1_regrets = REGRETS_MAP.get(p1_key) || (REGRETS_MAP.set(p1_key, new Float64Array(ACTIONS_LENGTH)), REGRETS_MAP.get(p1_key));
 
@@ -1081,8 +1069,8 @@ const simulate = (p0_hand_u32_idx, p1_hand_u32_idx, deck, deck_offset = 0, round
     const p1_strats_sum = STRATEGIES_MAP.get(p1_key) || (STRATEGIES_MAP.set(p1_key, new Float64Array(ACTIONS_LENGTH)), STRATEGIES_MAP.get(p1_key));
 
     for (let i = 0; i < ACTIONS_LENGTH; ++i) {
-        p0_strats_sum[i] += p0_strats_buffer[i] * p0_weight;
-        p1_strats_sum[i] += p1_strats_buffer[i] * p1_weight;
+        p0_strats_sum[i] += p0_strats_buffer[i] * p0_ev_sum[0];
+        p1_strats_sum[i] += p1_strats_buffer[i] * p1_ev_sum[0];
     }
 
     const p0_rng_action_idx = rngActionIdx(p0_strats_buffer);
@@ -1159,8 +1147,8 @@ const simulate = (p0_hand_u32_idx, p1_hand_u32_idx, deck, deck_offset = 0, round
     }
 
     for (let ai = 0; ai < ACTIONS_LENGTH; ++ai) {
-        p0_regrets[ai] += (p0_util_alt[ai] - p0_util) * p0_weight;
-        p1_regrets[ai] += (p1_util_alt[ai] - p1_util) * p1_weight;
+        p0_regrets[ai] += (p0_util_alt[ai] - p0_util);
+        p1_regrets[ai] += (p1_util_alt[ai] - p1_util);
     }
 
     return p0_util;
@@ -1221,8 +1209,8 @@ const compute = async (round_int, rounds_frozen_u8_arr) => {
         const p0_hand_u8_arr_buffer = new Uint8Array(5);
         const p1_hand_u8_arr_buffer = new Uint8Array(5);
 
-        const flush_interval = HANDS_INDICES.length * 5;
-        const iterations = 2; //50;
+        const flush_interval = HANDS_INDICES.length * 50;
+        const iterations = 1_000;
         const time_now_out = performance.now();
         let time_now_in = performance.now();
 
@@ -1344,7 +1332,7 @@ let HANDS_UINT32, HANDS_KEYS_UINT32, HANDS_SCORES, HANDS_EVS_FLAT, HANDS_INDICES
 
     // for (const dir of [DIR_PATH_EVS, DIR_PATH_REGRETS, DIR_PATH_STRATEGIES]) await mergeNdjson(dir);
 
-    // await nashAvg();
+    await nashAvg();
 
     // await mapNdjson(path.join(DIR_PATH_RESULTS, 'strategies/__REF.ndjson'), STRATEGIES_MAP, Float64Array)
     // await readableNdjsonStrategies(STRATEGIES_MAP);
